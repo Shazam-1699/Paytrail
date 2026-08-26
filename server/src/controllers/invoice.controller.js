@@ -5,6 +5,7 @@ import { User } from '../models/User.js';
 import { env } from '../config/env.js';
 import { stripe } from '../services/stripe.js';
 import { getUsage } from '../services/usage.js';
+import { buildInvoicePdf } from '../services/pdf.js';
 import { ApiError } from '../utils/ApiError.js';
 
 const lineItemSchema = z.object({
@@ -174,6 +175,14 @@ export async function createCheckoutSession(req, res) {
   await invoice.save();
 
   res.json({ url: session.url, invoice });
+}
+
+export async function downloadInvoicePdf(req, res) {
+  const invoice = await findOwnedInvoice(req);
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${invoice.number}.pdf"`);
+  buildInvoicePdf({ invoice, user: req.user }).pipe(res);
 }
 
 export async function getSummary(req, res) {

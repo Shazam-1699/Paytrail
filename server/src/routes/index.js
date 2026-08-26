@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requirePro } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 
 import * as auth from '../controllers/auth.controller.js';
 import * as clients from '../controllers/client.controller.js';
 import * as invoices from '../controllers/invoice.controller.js';
+import * as billing from '../controllers/billing.controller.js';
 
 const router = Router();
 
@@ -53,5 +54,10 @@ router
   .delete(requireAuth, invoices.deleteInvoice);
 
 router.post('/invoices/:id/checkout', requireAuth, invoices.createCheckoutSession);
+router.get('/invoices/:id/pdf', requireAuth, requirePro, invoices.downloadInvoicePdf);
+
+// --- Billing ---
+router.post('/billing/upgrade', requireAuth, billing.createUpgradeSession);
+router.post('/billing/portal', requireAuth, billing.createPortalSession);
 
 export default router;
