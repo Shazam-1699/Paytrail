@@ -31,10 +31,7 @@ export function GlobeHero({ className }) {
       markers={CLIENT_CITIES}
       config={{
         radius: 2,
-        showAtmosphere: true,
-        atmosphereColor: '#2cbfa7',
-        atmosphereIntensity: 12,
-        atmosphereBlur: 3,
+        showAtmosphere: false,
         bumpScale: 5,
         // Anyone asking for reduced motion gets the globe without the spin.
         autoRotateSpeed: reducedMotion ? 0 : 0.3,
