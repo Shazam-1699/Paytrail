@@ -57,9 +57,15 @@ async function seed() {
       passwordHash: await User.hashPassword(DEMO_PASSWORD),
     });
   } else {
+    // A reseed is a full reset: the demo account goes back to the free plan and
+    // drops its Stripe linkage, so a leftover test subscription cannot quietly
+    // flip it back to Pro on the next renewal webhook.
     user.passwordHash = await User.hashPassword(DEMO_PASSWORD);
     user.plan = 'free';
     user.invoiceCounter = 0;
+    user.stripeCustomerId = null;
+    user.stripeSubscriptionId = null;
+    user.planCurrentPeriodEnd = null;
     await user.save();
   }
 
