@@ -1,5 +1,6 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { forwardRef, useImperativeHandle, useRef, useState, useEffect } from 'react';
 import {
+  animate,
   motion,
   useMotionValue,
   useSpring,
@@ -19,6 +20,8 @@ import { cn } from '@/lib/cn';
  *  - the hand-rolled throw was removed: it called animate() on plain numbers
  *    with no onUpdate, so it moved nothing. Framer's own dragMomentum already
  *    does the job, and dragTransition makes the feel tunable.
+ *  - drag position is held in motion values this component owns, so a parent
+ *    can spring the card back to where it started via the exposed reset().
  */
 const springConfig = {
   stiffness: 100,
@@ -26,9 +29,25 @@ const springConfig = {
   mass: 0.5,
 };
 
-export const DraggableCardBody = ({ className, children }) => {
+const returnTransition = {
+  type: 'spring',
+  stiffness: 140,
+  damping: 20,
+  mass: 0.7,
+};
+
+export const DraggableCardBody = forwardRef(function DraggableCardBody(
+  { className, children, onDragEnd },
+  ref,
+) {
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
+
+  // Owned rather than left to framer's internals, so reset() has something to
+  // animate back to zero.
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+
   const cardRef = useRef(null);
   const controls = useAnimationControls();
   const [constraints, setConstraints] = useState({ top: 0, left: 0, right: 0, bottom: 0 });
@@ -56,6 +75,21 @@ export const DraggableCardBody = ({ className, children }) => {
     return () => window.removeEventListener('resize', updateConstraints);
   }, []);
 
+  useImperativeHandle(ref, () => ({
+    /** Springs the card back to its starting position and flat rotation. */
+    reset() {
+      animate(x, 0, returnTransition);
+      animate(y, 0, returnTransition);
+      mouseX.set(0);
+      mouseY.set(0);
+      controls.start({ rotateX: 0, rotateY: 0, transition: returnTransition });
+    },
+    /** True once the card has been moved away from where it started. */
+    isMoved() {
+      return Math.abs(x.get()) > 1 || Math.abs(y.get()) > 1;
+    },
+  }));
+
   const handleMouseMove = (event) => {
     const rect = cardRef.current?.getBoundingClientRect();
     if (!rect) return;
@@ -78,12 +112,13 @@ export const DraggableCardBody = ({ className, children }) => {
       onDragStart={() => {
         document.body.style.cursor = 'grabbing';
       }}
-      onDragEnd={() => {
+      onDragEnd={(event, info) => {
         document.body.style.cursor = 'default';
         // Settle the tilt back to flat once the card is released.
         controls.start({ rotateX: 0, rotateY: 0, transition: { type: 'spring', ...springConfig } });
+        onDragEnd?.(event, info);
       }}
-      style={{ rotateX, rotateY, willChange: 'transform' }}
+      style={{ x, y, rotateX, rotateY, willChange: 'transform' }}
       animate={controls}
       whileHover={{ scale: 1.02 }}
       whileDrag={{ scale: 1.04 }}
@@ -101,7 +136,7 @@ export const DraggableCardBody = ({ className, children }) => {
       />
     </motion.div>
   );
-};
+});
 
 export const DraggableCardContainer = ({ className, children }) => (
   <div className={cn('[perspective:3000px]', className)}>{children}</div>
