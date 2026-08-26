@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { Invoice } from '../models/Invoice.js';
 import { Client } from '../models/Client.js';
 import { User } from '../models/User.js';
+import { env } from '../config/env.js';
+import { stripe } from '../services/stripe.js';
 import { getUsage } from '../services/usage.js';
 import { ApiError } from '../utils/ApiError.js';
 
@@ -112,6 +114,66 @@ export async function deleteInvoice(req, res) {
   const invoice = await Invoice.findOneAndDelete({ _id: req.params.id, userId: req.user._id });
   if (!invoice) throw ApiError.notFound('Invoice not found');
   res.json({ ok: true });
+}
+
+/**
+ * Creates (or reuses) a Stripe Checkout Session for this invoice and returns a
+ * link the freelancer can send to their client. The invoice only flips to
+ * "paid" from the webhook, never from this response.
+ */
+export async function createCheckoutSession(req, res) {
+  const invoice = await findOwnedInvoice(req);
+
+  if (invoice.status === 'paid') {
+    throw ApiError.badRequest('This invoice has already been paid');
+  }
+  if (invoice.total <= 0) {
+    throw ApiError.badRequest('An invoice needs a total above zero to be payable');
+  }
+
+  // Reuse the existing link while Stripe still considers the session open.
+  if (invoice.stripeCheckoutSessionId) {
+    try {
+      const existing = await stripe.checkout.sessions.retrieve(invoice.stripeCheckoutSessionId);
+      if (existing.status === 'open' && existing.url) {
+        return res.json({ url: existing.url, invoice });
+      }
+    } catch {
+      // Session is gone or unreadable, fall through and mint a fresh one.
+    }
+  }
+
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    customer_email: invoice.clientId.email,
+    line_items: invoice.lineItems.map((item) => ({
+      quantity: item.quantity,
+      price_data: {
+        currency: invoice.currency,
+        unit_amount: item.unitPrice,
+        product_data: { name: item.description },
+      },
+    })),
+    // The webhook reads these back to find the invoice a payment belongs to.
+    metadata: {
+      type: 'invoice_payment',
+      invoiceId: invoice._id.toString(),
+      userId: req.user._id.toString(),
+    },
+    payment_intent_data: {
+      description: `${invoice.number} for ${invoice.clientId.name}`,
+      metadata: { invoiceId: invoice._id.toString() },
+    },
+    success_url: `${env.clientUrl}/pay/success?invoice=${invoice.number}`,
+    cancel_url: `${env.clientUrl}/pay/cancelled?invoice=${invoice.number}`,
+  });
+
+  invoice.stripeCheckoutSessionId = session.id;
+  invoice.checkoutUrl = session.url;
+  if (invoice.status === 'draft') invoice.status = 'sent';
+  await invoice.save();
+
+  res.json({ url: session.url, invoice });
 }
 
 export async function getSummary(req, res) {

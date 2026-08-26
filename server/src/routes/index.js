@@ -52,4 +52,6 @@ router
   .put(requireAuth, validate(invoices.updateInvoiceSchema), invoices.updateInvoice)
   .delete(requireAuth, invoices.deleteInvoice);
 
+router.post('/invoices/:id/checkout', requireAuth, invoices.createCheckoutSession);
+
 export default router;
