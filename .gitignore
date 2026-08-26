@@ -11,3 +11,6 @@ dist/
 # Local agent/editor tooling
 .claude/
 .agents/
+
+# Scratch Next.js sandbox from component-library tooling, not part of PayTrail
+next-app/

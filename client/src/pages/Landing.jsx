@@ -17,6 +17,7 @@ import { Logo } from '../components/layout/Logo.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { MagneticButton } from '../components/landing/MagneticButton.jsx';
 import { Reveal } from '../components/landing/Reveal.jsx';
+import { Reviews } from '../components/landing/Reviews.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 // Three.js is a third of the bundle and only the landing hero needs it, so it
@@ -107,6 +108,9 @@ function Nav({ isAuthenticated }) {
           </a>
           <a href="#pricing" className="transition-colors hover:text-white">
             Pricing
+          </a>
+          <a href="#reviews" className="transition-colors hover:text-white">
+            Reviews
           </a>
         </nav>
 
@@ -415,6 +419,7 @@ export default function Landing() {
         <HowItWorks />
         <Features />
         <Pricing />
+        <Reviews />
         <FinalCta />
       </main>
 
