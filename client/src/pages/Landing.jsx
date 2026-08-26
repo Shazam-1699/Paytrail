@@ -21,13 +21,13 @@ import { useAuth } from '../context/AuthContext.jsx';
 
 // Three.js is a third of the bundle and only the landing hero needs it, so it
 // loads on its own chunk behind a placeholder.
-const Hero3D = lazy(() =>
-  import('../components/landing/Hero3D.jsx').then((module) => ({ default: module.Hero3D })),
+const GlobeHero = lazy(() =>
+  import('../components/landing/GlobeHero.jsx').then((module) => ({ default: module.GlobeHero })),
 );
 
 const HeroPlaceholder = () => (
   <div className="grid h-full w-full place-items-center">
-    <div className="h-48 w-48 rotate-12 rounded-3xl bg-linear-to-br from-coral-400/60 to-coral-700/60 blur-[2px]" />
+    <div className="h-56 w-56 rounded-full bg-linear-to-br from-teal-500/25 to-coral-500/20 blur-xl" />
   </div>
 );
 
@@ -192,7 +192,8 @@ function Hero() {
             className="mt-6 max-w-lg text-lg text-ink-300"
           >
             Build an invoice, send a real Stripe payment link, and watch it mark itself paid the
-            moment your client checks out. No spreadsheets, no chasing, no manual reconciling.
+            moment your client checks out — whether they are across town or eight time zones away.
+            No spreadsheets, no chasing, no manual reconciling.
           </motion.p>
 
           <motion.div
@@ -229,10 +230,10 @@ function Hero() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 1 }}
-          className="relative h-80 sm:h-96 lg:h-[30rem]"
+          className="relative h-80 sm:h-96 lg:-mr-12 lg:h-[34rem]"
         >
           <Suspense fallback={<HeroPlaceholder />}>
-            <Hero3D className="h-full w-full" />
+            <GlobeHero className="h-full w-full" />
           </Suspense>
         </motion.div>
       </div>
