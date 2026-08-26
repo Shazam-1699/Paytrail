@@ -42,7 +42,9 @@ before(async () => {
   process.env.STRIPE_WEBHOOK_SECRET = 'whsec_fake';
   process.env.STRIPE_PRO_PRICE_ID = 'price_fake';
   process.env.FREE_PLAN_INVOICE_LIMIT = '2';
-  process.env.CLIENT_URL = 'http://localhost:5173';
+  // Deliberately a list with a trailing slash: the first entry is canonical for
+  // Stripe redirects, every entry is allowed by CORS.
+  process.env.CLIENT_URL = 'http://localhost:5173/, https://paytrail.example.app';
 
   ({ stripe } = await import('../src/services/stripe.js'));
   const { connectDatabase } = await import('../src/config/db.js');
@@ -219,6 +221,14 @@ describe('stripe checkout and webhooks', () => {
     assert.equal(capturedParams.metadata.invoiceId, invoice._id);
     assert.equal(capturedParams.line_items[0].price_data.unit_amount, 9500);
     assert.equal(capturedParams.line_items[0].quantity, 10);
+
+    // A multi-origin CLIENT_URL must still yield one valid redirect URL.
+    assert.equal(
+      capturedParams.success_url,
+      `http://localhost:5173/pay/success?invoice=${invoice.number}`,
+    );
+    assert.doesNotThrow(() => new URL(capturedParams.success_url));
+    assert.doesNotThrow(() => new URL(capturedParams.cancel_url));
   });
 
   it('marks the invoice paid from checkout.session.completed', async () => {
@@ -339,5 +349,24 @@ describe('stripe checkout and webhooks', () => {
       body: JSON.stringify({}),
     });
     assert.equal(res.status, 400);
+  });
+});
+
+describe('cors', () => {
+  const originHeader = async (origin) => {
+    const res = await fetch(`${baseUrl}/health`, { headers: { Origin: origin } });
+    return res.headers.get('access-control-allow-origin');
+  };
+
+  it('allows every origin listed in CLIENT_URL', async () => {
+    assert.equal(await originHeader('http://localhost:5173'), 'http://localhost:5173');
+    assert.equal(
+      await originHeader('https://paytrail.example.app'),
+      'https://paytrail.example.app',
+    );
+  });
+
+  it('blocks an origin that is not listed', async () => {
+    assert.equal(await originHeader('https://evil.example.com'), null);
   });
 });

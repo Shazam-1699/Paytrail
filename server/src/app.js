@@ -15,7 +15,7 @@ export function createApp() {
   app.set('trust proxy', 1);
 
   app.use(helmet());
-  app.use(cors({ origin: env.clientUrl.split(',').map((url) => url.trim()) }));
+  app.use(cors({ origin: env.corsOrigins }));
   app.use(morgan(isProduction ? 'combined' : 'dev'));
 
   // Stripe signs the raw request body, so this route must be registered with a

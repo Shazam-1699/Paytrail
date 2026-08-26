@@ -178,7 +178,7 @@ first run downloads a MongoDB binary and takes a minute; after that it is quick.
 | `MONGO_URI` | MongoDB connection string |
 | `JWT_SECRET` | Long random string |
 | `JWT_EXPIRES_IN` | Defaults to `7d` |
-| `CLIENT_URL` | Frontend origin; comma-separated list allowed for local + deployed |
+| `CLIENT_URL` | Frontend origin. A comma-separated list is allowed: the **first** entry is canonical and builds every Stripe redirect URL, while all entries are accepted as CORS origins |
 | `STRIPE_SECRET_KEY` | `sk_test_…` |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_…` from the CLI locally, from the dashboard in production |
 | `STRIPE_PRO_PRICE_ID` | `price_…` for the recurring Pro plan |
@@ -203,9 +203,10 @@ binary in its postinstall, which a production build has no reason to fetch.
 **Web → Vercel.** Root directory `client`, framework Vite. `client/vercel.json` adds the SPA
 rewrite so deep links like `/app/invoices/123` do not 404. Set `VITE_API_URL` to the Render URL.
 
-`CLIENT_URL` on Render accepts a comma-separated list, so local and deployed frontends can both
-be allowed. Vercel preview deployments get their own generated hostnames, which are *not* on that
-list and will be blocked by CORS — add one explicitly if you need a preview to talk to the API.
+`CLIENT_URL` on Render accepts a comma-separated list, so local and deployed frontends can both be
+allowed. Put the deployed URL **first** — the first entry is the one Stripe redirects payers back
+to. Vercel preview deployments get their own generated hostnames, which are *not* on that list and
+will be blocked by CORS; add one explicitly if you need a preview to talk to the API.
 
 **Database → MongoDB Atlas.** Allow access from anywhere (`0.0.0.0/0`) or Render's egress IPs.
 
