@@ -6,7 +6,10 @@ services:
     runtime: node
     rootDir: server
     plan: free
-    buildCommand: npm ci
+    # --omit=dev matters here: the test dependency (mongodb-memory-server) has a
+    # postinstall that downloads a ~700 MB MongoDB binary, which a free-tier
+    # build has no reason to fetch and not much room to hold.
+    buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
