@@ -1,0 +1,28 @@
+# Render blueprint for the PayTrail API.
+# Secrets are marked sync:false so they are entered in the dashboard, not committed.
+services:
+  - type: web
+    name: paytrail-api
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FREE_PLAN_INVOICE_LIMIT
+        value: 3
+      - key: CLIENT_URL
+        sync: false
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRO_PRICE_ID
+        sync: false
