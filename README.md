@@ -6,7 +6,10 @@ Create a client, build an invoice, send a real Stripe Checkout link — and the 
 itself **paid** the moment your client checks out, driven by a Stripe webhook rather than a
 button someone has to remember to press.
 
-🔗 **Live demo:** _add your Vercel URL_ · **Demo login:** `demo@paytrail.app` / `demopassword123`
+🔗 **Live demo:** **https://paytrail-ten.vercel.app** · **Demo login:** `demo@paytrail.app` / `demopassword123`
+
+> The API is on Render's free tier and sleeps after ~15 minutes idle, so the first sign-in of the
+> day can take 30–50 seconds to wake it. After that it is quick.
 
 > Stripe runs in **test mode** throughout. Pay with card `4242 4242 4242 4242`, any future
 > expiry, any CVC.
