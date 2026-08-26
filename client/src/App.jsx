@@ -4,6 +4,7 @@ import { useAuth } from './context/AuthContext.jsx';
 import { PageLoader } from './components/ui/States.jsx';
 import { AppShell } from './components/layout/AppShell.jsx';
 
+import Landing from './pages/Landing.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -45,7 +46,7 @@ function RedirectIfAuthed({ children }) {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/app" replace />} />
+      <Route path="/" element={<Landing />} />
 
       <Route
         path="/login"
