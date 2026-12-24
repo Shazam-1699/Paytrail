@@ -68,7 +68,7 @@ _Add screenshots / a GIF of the invoice → payment link → paid flow here._
    account required on their side.
 3. Stripe posts `checkout.session.completed` to `/api/webhooks/stripe`. The handler verifies the
    signature against the **raw** request body, reads `metadata.invoiceId`, and flips the invoice to
-   `paid`.
+   `paid` if the amount and currency collected match the invoice total.
 4. The invoice detail page is polling while a payment is outstanding, so the status badge changes
    on its own within a few seconds.
 
@@ -91,6 +91,12 @@ is written from a redirect; the webhook writes it, and the UI polls to notice.
 **Webhook handling is idempotent.** Stripe retries deliveries. `markInvoicePaid` updates
 conditionally (`status: { $ne: 'paid' }`), so a redelivered event is a no-op instead of overwriting
 `paidAt`.
+
+**An invoice is only paid when its full total was collected.** Editing the amounts expires the old
+Checkout Session on Stripe before saving, because clearing its id locally leaves the link payable at
+the old price. The webhook then compares `amount_total` and `currency` with the invoice inside the
+same atomic update. A payment that does not match is stored in `unmatchedPayments` and shown on the
+invoice, never counted as paid.
 
 **The raw body parser is mounted before `express.json()`.** Signature verification hashes the exact
 bytes Stripe sent; letting the JSON parser touch that route first breaks verification in a way
