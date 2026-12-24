@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import { Invoice } from '../models/Invoice.js';
 import { Client } from '../models/Client.js';
@@ -86,6 +87,24 @@ export async function createInvoice(req, res) {
   res.status(201).json({ invoice });
 }
 
+/**
+ * Forgetting a session id does not stop Stripe from accepting money on it: the
+ * link stays payable, at the old amount, until the session is expired.
+ */
+async function expireCheckoutSession(sessionId) {
+  try {
+    await stripe.checkout.sessions.expire(sessionId);
+  } catch (err) {
+    // Stripe refuses to expire anything that is not open, so ask why.
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    if (session.status === 'expired') return;
+    if (session.status === 'complete') {
+      throw new ApiError(409, 'Your client has just paid this invoice, so it can no longer be edited');
+    }
+    throw err;
+  }
+}
+
 export async function updateInvoice(req, res) {
   const invoice = await findOwnedInvoice(req);
   if (invoice.status === 'paid') {
@@ -99,14 +118,31 @@ export async function updateInvoice(req, res) {
 
   Object.assign(invoice, req.body);
 
-  // Editing the amounts invalidates any payment link already handed out.
+  // Editing the amounts invalidates any payment link already handed out. Expire
+  // it before saving: if Stripe cannot confirm it is dead, the edit must fail.
   if (req.body.lineItems && invoice.stripeCheckoutSessionId) {
+    await expireCheckoutSession(invoice.stripeCheckoutSessionId);
     invoice.stripeCheckoutSessionId = null;
     invoice.checkoutUrl = null;
     invoice.status = 'draft';
   }
 
-  await invoice.save();
+  // A payment can land after the status check above. Re-check it in the write
+  // itself, or the edit would put a new total on an invoice that is now paid.
+  invoice.$where = { status: { $ne: 'paid' } };
+  try {
+    await invoice.save();
+  } catch (err) {
+    // Mongoose reports the miss as a VersionError when an array was replaced
+    // (every line-item edit) and as DocumentNotFoundError otherwise.
+    if (
+      err instanceof mongoose.Error.VersionError ||
+      err instanceof mongoose.Error.DocumentNotFoundError
+    ) {
+      throw new ApiError(409, 'This invoice changed while you were editing it. Reload and try again');
+    }
+    throw err;
+  }
   await invoice.populate('clientId', 'name email company');
   res.json({ invoice });
 }

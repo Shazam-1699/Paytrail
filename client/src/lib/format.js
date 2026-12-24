@@ -10,7 +10,10 @@ const usdCompact = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 1,
 });
 
-export const formatMoney = (cents) => usd.format((cents ?? 0) / 100);
+export const formatMoney = (cents, currency = 'usd') =>
+  currency === 'usd'
+    ? usd.format((cents ?? 0) / 100)
+    : `${((cents ?? 0) / 100).toFixed(2)} ${currency.toUpperCase()}`;
 
 export const formatMoneyCompact = (cents) =>
   Math.abs(cents ?? 0) >= 1000000 ? usdCompact.format((cents ?? 0) / 100) : formatMoney(cents);

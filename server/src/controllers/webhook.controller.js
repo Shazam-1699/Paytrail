@@ -22,9 +22,17 @@ async function markInvoicePaid(session) {
     return;
   }
 
-  // Conditioning on status makes redelivery of the same event a no-op.
-  const result = await Invoice.findOneAndUpdate(
-    { _id: invoiceId, status: { $ne: 'paid' } },
+  // The metadata only says which invoice this was for, not that it was enough.
+  // Matching the amount inside the same query keeps check and write atomic, so
+  // an edit landing in between cannot slip a new total past it. Conditioning on
+  // status makes redelivery of the same event a no-op.
+  const paid = await Invoice.findOneAndUpdate(
+    {
+      _id: invoiceId,
+      status: { $ne: 'paid' },
+      total: session.amount_total,
+      currency: session.currency,
+    },
     {
       status: 'paid',
       paidAt: new Date(),
@@ -33,11 +41,52 @@ async function markInvoicePaid(session) {
     },
     { new: true },
   );
+  if (paid) {
+    console.log(`[webhook] invoice ${paid.number} marked paid`);
+    return;
+  }
 
-  console.log(
-    result
-      ? `[webhook] invoice ${result.number} marked paid`
-      : `[webhook] invoice ${invoiceId} was already paid, ignoring`,
+  await recordUnmatchedPayment(invoiceId, session);
+}
+
+/**
+ * Money arrived that does not settle the invoice. It must not flip the status,
+ * but it must not vanish either: the freelancer has to refund it or bill the rest.
+ */
+async function recordUnmatchedPayment(invoiceId, session) {
+  const invoice = await Invoice.findOneAndUpdate(
+    {
+      _id: invoiceId,
+      // The session that settled the invoice, redelivered, is not a new payment.
+      $nor: [{ status: 'paid', stripeCheckoutSessionId: session.id }],
+      'unmatchedPayments.sessionId': { $ne: session.id },
+    },
+    {
+      $push: {
+        unmatchedPayments: {
+          sessionId: session.id,
+          amount: session.amount_total,
+          currency: session.currency,
+          receivedAt: new Date(),
+        },
+      },
+    },
+    { new: true },
+  );
+  if (!invoice) {
+    console.log(`[webhook] session ${session.id} already handled or invoice ${invoiceId} is gone`);
+    return;
+  }
+
+  // That link is spent. Drop it so a new one can be created for the right amount.
+  await Invoice.updateOne(
+    { _id: invoiceId, status: 'sent', stripeCheckoutSessionId: session.id },
+    { status: 'draft', stripeCheckoutSessionId: null, checkoutUrl: null },
+  );
+
+  console.warn(
+    `[webhook] ${invoice.number}: received ${session.amount_total} ${session.currency}, ` +
+      `total is ${invoice.total} ${invoice.currency}; not marking paid from ${session.id}`,
   );
 }
 

@@ -14,6 +14,17 @@ const lineItemSchema = new mongoose.Schema(
   { _id: false },
 );
 
+/** A completed Stripe payment that did not match the invoice total. */
+const unmatchedPaymentSchema = new mongoose.Schema(
+  {
+    sessionId: { type: String, required: true },
+    amount: { type: Number, required: true }, // cents
+    currency: { type: String, required: true },
+    receivedAt: { type: Date, required: true },
+  },
+  { _id: false },
+);
+
 const invoiceSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
@@ -34,6 +45,7 @@ const invoiceSchema = new mongoose.Schema(
     stripeCheckoutSessionId: { type: String, default: null, index: true },
     checkoutUrl: { type: String, default: null },
     paidAt: { type: Date, default: null },
+    unmatchedPayments: { type: [unmatchedPaymentSchema], default: [] },
   },
   { timestamps: true },
 );

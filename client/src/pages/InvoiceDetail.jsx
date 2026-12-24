@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  AlertTriangle,
   ArrowLeft,
   Check,
   Copy,
@@ -103,6 +104,34 @@ function PaymentLinkPanel({ invoice, onCreate, creating }) {
         Test mode: pay with card <span className="font-mono">4242 4242 4242 4242</span>, any future
         expiry, any CVC.
       </p>
+    </div>
+  );
+}
+
+/** Money Stripe collected that did not match the total, so did not settle it. */
+function UnmatchedPayments({ payments }) {
+  if (!payments?.length) return null;
+
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-3 rounded-card border border-coral-200 bg-coral-50 p-4"
+    >
+      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-coral-700" />
+      <div className="text-sm text-coral-800">
+        <p className="font-semibold text-coral-900">Payment received that does not match this invoice</p>
+        <ul className="mt-1">
+          {payments.map((payment) => (
+            <li key={payment.sessionId}>
+              {formatMoney(payment.amount, payment.currency)} on {formatDate(payment.receivedAt)}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-1">
+          It was not counted towards the total. Refund it in Stripe, or agree the difference with
+          your client.
+        </p>
+      </div>
     </div>
   );
 }
@@ -245,6 +274,8 @@ export default function InvoiceDetail() {
           </Button>
         </div>
       </header>
+
+      <UnmatchedPayments payments={invoice.unmatchedPayments} />
 
       <AnimatePresence>
         <motion.div

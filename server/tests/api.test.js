@@ -239,6 +239,8 @@ describe('stripe checkout and webhooks', () => {
           id: 'cs_test_123',
           mode: 'payment',
           payment_status: 'paid',
+          amount_total: 95000,
+          currency: 'usd',
           metadata: { type: 'invoice_payment', invoiceId: invoice._id, userId },
         },
       },
